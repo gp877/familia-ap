@@ -14,6 +14,7 @@ import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { bankAccounts, categoryRules, invoices, transactions, uploads } from "@/db/schema";
 import { extractFromPdf } from "@/lib/extraction";
+import { enrichDescription } from "@/lib/description-fixes";
 import { fixInvoiceYears, fixMisreadInvoiceTotal } from "@/lib/invoice-fixes";
 import { loadActiveRules, matchRules } from "@/lib/categorization";
 import { computeContentHash, computeDedupeKey } from "@/lib/dedupe";
@@ -420,7 +421,7 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
           occurredOn: new Date(t.occurredOn),
           amount: t.amount,
           kind: t.kind,
-          description: t.description,
+          description: enrichDescription(t.description, t.rawDescription),
           rawDescription: t.rawDescription,
           installmentCurrent: t.installmentCurrent ?? null,
           installmentTotal: t.installmentTotal ?? null,
