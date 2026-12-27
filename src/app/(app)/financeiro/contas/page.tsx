@@ -143,6 +143,23 @@ export default async function ContasPage() {
                   />
                 </FormField>
               </div>
+              <label
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  alignItems: "flex-start",
+                  fontSize: 12,
+                  color: "var(--muted-d)",
+                  padding: "4px 0 10px",
+                  cursor: "pointer",
+                }}
+              >
+                <input type="checkbox" name="isAccessory" style={{ marginTop: 2 }} />
+                <span>
+                  <b style={{ color: "var(--ink)" }}>Conta acessória</b> — é de outra pessoa ou empresa.
+                  Nada dela conta como gasto da família, só o que você der uma categoria.
+                </span>
+              </label>
             <SubmitButton>Salvar conta</SubmitButton>
           </form>
         </InlineForm>
@@ -287,6 +304,7 @@ function ContaCard({
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 2 }}>
             <Pill tone="muted">{TYPE_LABEL[c.type]}</Pill>
+            {c.isAccessory && <Pill tone="muted">acessória</Pill>}
             <InlineEditInput
               initialValue={c.institution ?? ""}
               action={patchBankAccount}
@@ -344,6 +362,30 @@ function ContaCard({
               </button>
             </form>
           )}
+          <form action={patchBankAccount} style={{ marginTop: 6 }}>
+            <input type="hidden" name="id" value={c.id} />
+            <input type="hidden" name="isAccessory" value={c.isAccessory ? "false" : "true"} />
+            <button
+              type="submit"
+              title="Conta acessória: de outra pessoa ou empresa. Só o que tiver categoria conta como gasto da família."
+              style={{
+                padding: 0,
+                background: "none",
+                border: "none",
+                fontSize: 11,
+                color: "var(--muted-d)",
+                textDecoration: "underline",
+                cursor: "pointer",
+              }}
+            >
+              {c.isAccessory ? "Deixar de ser conta acessória" : "Marcar como conta acessória"}
+            </button>
+            {c.isAccessory && (
+              <div style={{ fontSize: 11, color: "var(--muted-d)", marginTop: 4 }}>
+                Só o que tiver categoria conta como gasto da família.
+              </div>
+            )}
+          </form>
           {s && (
             <div style={{ fontSize: 11, color: "var(--muted-d)", marginTop: 6 }}>
               Este mês · {s.count} transações · saldo{" "}

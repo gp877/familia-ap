@@ -79,6 +79,7 @@ export async function getAccountsWithBalances(householdId: string) {
       instituicao: a.institution,
       final: a.lastFour,
       ativa: a.isActive,
+      acessoria: a.isAccessory,
       conta_pagadora: a.parentAccountId ? (nameById.get(a.parentAccountId) ?? null) : null,
       saldo:
         !isCard && saldo
@@ -100,9 +101,13 @@ export async function getAccountsWithBalances(householdId: string) {
     };
   });
 
-  const saldoContas = contas.reduce((s, c) => s + (c.ativa && c.saldo?.valor ? c.saldo.valor : 0), 0);
+  // Conta acessória (de terceiros) não entra no saldo nem no "a pagar" da família.
+  const saldoContas = contas.reduce(
+    (s, c) => s + (c.ativa && !c.acessoria && c.saldo?.valor ? c.saldo.valor : 0),
+    0
+  );
   const faturasAbertas = contas.reduce(
-    (s, c) => s + (c.faturas_em_aberto ?? []).reduce((x, f) => x + (f.valor_total ?? 0), 0),
+    (s, c) => s + (c.acessoria ? 0 : (c.faturas_em_aberto ?? []).reduce((x, f) => x + (f.valor_total ?? 0), 0)),
     0
   );
 

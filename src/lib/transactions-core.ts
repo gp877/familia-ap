@@ -15,6 +15,16 @@ export type TxActor = { userId: string; householdId: string; via?: "app" | "agen
 /** Campos extras de update quando quem mexe é o assistente de IA. */
 const agentStamp = (actor: TxActor) => (actor.via === "agent" ? { agentUpdatedAt: new Date() } : {});
 
+/** Conta acessória? (ver `bankAccounts.isAccessory`) */
+async function isAccessoryAccount(bankAccountId: string | null): Promise<boolean> {
+  if (!bankAccountId) return false;
+  const acc = await db.query.bankAccounts.findFirst({
+    where: eq(bankAccounts.id, bankAccountId),
+    columns: { isAccessory: true },
+  });
+  return acc?.isAccessory ?? false;
+}
+
 /** Garante que todas as categorias são do household (id forjado = erro). */
 async function assertCategoriesOwned(householdId: string, ids: string[]) {
   const unique = [...new Set(ids)];
@@ -44,9 +54,19 @@ export async function setTransactionCategoryCore(
 
   // Categorizar CONFIRMA a transação (revisão implícita: se o usuário deu
   // categoria, ele olhou pra ela). Descategorizar volta pra pendente.
-  // Ignored é estado deliberado — não mexemos.
-  const nextStatus =
-    tx.status === "ignored" ? undefined : categoryId ? ("confirmed" as const) : ("pending" as const);
+  // Ignored é estado deliberado — não mexemos. EXCEÇÃO: conta acessória,
+  // onde categorizar = "é da família" (confirma) e tirar a categoria
+  // devolve pra fora dos totais (ignored).
+  const accessory = await isAccessoryAccount(tx.bankAccountId);
+  const nextStatus = accessory
+    ? categoryId
+      ? ("confirmed" as const)
+      : ("ignored" as const)
+    : tx.status === "ignored"
+      ? undefined
+      : categoryId
+        ? ("confirmed" as const)
+        : ("pending" as const);
   await db
     .update(transactions)
     .set({
@@ -178,7 +198,8 @@ export async function createManualTransactionCore(
   }
 
   let categoryId: string | null = input.categoryId ?? null;
-  if (!categoryId) {
+  // Conta acessória: sem categoria explícita, fica fora dos totais.
+  if (!categoryId && !acc.isAccessory) {
     const { applyAutoCategorization } = await import("@/lib/categorization");
     categoryId = await applyAutoCategorization(householdId, input.description);
   }
@@ -199,7 +220,7 @@ export async function createManualTransactionCore(
       rawDescription: input.notes?.trim()
         ? `[manual] ${input.description.trim()} — ${input.notes.trim()}`
         : `[manual] ${input.description.trim()}`,
-      status: "confirmed",
+      status: acc.isAccessory && !categoryId ? "ignored" : "confirmed",
       createdVia: actor.via ?? "app",
     })
     .returning();

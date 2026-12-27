@@ -30,6 +30,7 @@ export async function createBankAccount(formData: FormData) {
     color: ((formData.get("color") as string) || "").trim() || null,
     // Cartões podem ter conta-mãe; outros tipos ignoram.
     parentAccountId: type === "credit_card" ? parentAccountId : null,
+    isAccessory: formData.get("isAccessory") === "on",
   });
 
   revalidatePath("/financeiro/contas");
@@ -73,7 +74,11 @@ export async function patchBankAccount(formData: FormData) {
   });
   if (!existing || existing.householdId !== householdId) return;
 
-  const patch: Record<string, string | null> = {};
+  const patch: Record<string, string | boolean | null> = {};
+  // Liga/desliga "conta acessória". Não mexe nos lançamentos que já existem.
+  if (formData.has("isAccessory")) {
+    patch.isAccessory = formData.get("isAccessory") === "true";
+  }
   for (const key of ["name", "institution", "lastFour", "color"]) {
     if (formData.has(key)) {
       const v = ((formData.get(key) as string) || "").trim();

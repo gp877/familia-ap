@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db";
@@ -54,6 +54,19 @@ export async function bulkSetCategory(
         inArray(transactions.id, transactionIds),
         eq(transactions.householdId, householdId),
         eq(transactions.status, "ignored")
+      )
+    );
+
+  // Conta acessória: categoria = "é da família" (confirma); sem categoria
+  // volta pra fora dos totais. Sobrepõe as duas regras acima.
+  await db
+    .update(transactions)
+    .set({ status: categoryId ? "confirmed" : "ignored", updatedAt: new Date() })
+    .where(
+      and(
+        inArray(transactions.id, transactionIds),
+        eq(transactions.householdId, householdId),
+        sql`${transactions.bankAccountId} in (select id from bank_account where is_accessory = true)`
       )
     );
 

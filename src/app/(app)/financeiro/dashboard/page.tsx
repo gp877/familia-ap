@@ -97,7 +97,14 @@ export default async function DashboardPage({
         total: sql<string>`coalesce(sum(coalesce(${invoices.totalAmount}::numeric, 0)), 0)::text`,
       })
       .from(invoices)
-      .where(and(eq(invoices.householdId, hh), sql`${invoices.referenceMonth} like ${year + "-%"}`))
+      .where(
+        and(
+          eq(invoices.householdId, hh),
+          sql`${invoices.referenceMonth} like ${year + "-%"}`,
+          // fatura de conta acessória (de terceiros) não é conta da família
+          sql`${invoices.bankAccountId} not in (select id from bank_account where is_accessory = true)`
+        )
+      )
       .groupBy(invoices.referenceMonth),
   ]);
 

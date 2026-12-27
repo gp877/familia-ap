@@ -25,7 +25,9 @@ const TIPOS = {
 /**
  * POST /api/agent/contas — cria conta ou cartão:
  *   { "nome", "tipo"?: conta_corrente|poupanca|cartao_credito|investimento|outro,
- *     "instituicao"?, "final"?: 4 dígitos, "conta_pagadora_id"? (só cartão) }
+ *     "instituicao"?, "final"?: 4 dígitos, "conta_pagadora_id"? (só cartão),
+ *     "acessoria"?: true — conta de terceiros: lançamentos entram fora dos
+ *     totais e só contam pra família quando ganham categoria }
  * Nome igual devolve a existente (200) em vez de duplicar.
  */
 export const POST = agentRoute(
@@ -48,12 +50,20 @@ export const POST = agentRoute(
     }
     const existentes = await db.query.bankAccounts.findMany({ where: eq(bankAccounts.householdId, householdId) });
     const igual = existentes.find((a) => a.name.trim().toLowerCase() === nome.toLowerCase());
-    if (igual) return { ok: true, id: igual.id, nome: igual.name, ja_existia: true };
+    if (igual) return { ok: true, id: igual.id, nome: igual.name, acessoria: igual.isAccessory, ja_existia: true };
     const [criada] = await db
       .insert(bankAccounts)
-      .values({ householdId, name: nome, type, institution: instituicao, lastFour: final, parentAccountId })
+      .values({
+        householdId,
+        name: nome,
+        type,
+        institution: instituicao,
+        lastFour: final,
+        parentAccountId,
+        isAccessory: body.acessoria === true,
+      })
       .returning();
-    return agentJson({ ok: true, id: criada.id, nome: criada.name }, 201);
+    return agentJson({ ok: true, id: criada.id, nome: criada.name, acessoria: criada.isAccessory }, 201);
   },
   { rateLimit: 20 }
 );

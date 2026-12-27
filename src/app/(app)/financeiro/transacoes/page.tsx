@@ -366,6 +366,24 @@ export default async function TransacoesPage({
         }}
       />
 
+      {activeAccount?.isAccessory && (
+        <div
+          style={{
+            margin: "10px 20px 0",
+            padding: "10px 12px",
+            borderRadius: 12,
+            background: "var(--card)",
+            fontSize: 12,
+            color: "var(--muted-d)",
+            lineHeight: 1.45,
+          }}
+        >
+          <b style={{ color: "var(--ink)" }}>Conta acessória.</b> Os lançamentos daqui ficam fora
+          dos gastos da família (aparecem apagados, como “ignorada”). Dê uma categoria ao que for
+          seu e ele passa a contar. Tirar a categoria devolve para fora.
+        </div>
+      )}
+
       <MonthChips
         basePath="/financeiro/transacoes"
         currentMonth={showAll ? currentMonth : selectedMonth}

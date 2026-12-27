@@ -76,6 +76,8 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
 
   const bankAccountIdRaw = formData.get("bankAccountId") as string | null;
   let bankAccountId: string | null = null;
+  // Conta acessória: nada entra nos totais até alguém categorizar (ver schema).
+  let isAccessory = false;
   if (bankAccountIdRaw) {
     const acc = await db.query.bankAccounts.findFirst({
       where: and(
@@ -83,7 +85,10 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
         eq(bankAccounts.householdId, dbUser.householdId)
       ),
     });
-    if (acc) bankAccountId = acc.id;
+    if (acc) {
+      bankAccountId = acc.id;
+      isAccessory = acc.isAccessory;
+    }
   }
 
   const sourceTypeRaw = formData.get("sourceType");
@@ -400,7 +405,8 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
         // espera o pair-matcher decidir; se virar interno, fica sem cat; se
         // sobrar como real, o usuário categoriza manualmente).
         let categoryId: string | null = null;
-        if (det.kind === "none") {
+        // Conta acessória não aplica regra: categoria ali = "é da família".
+        if (det.kind === "none" && !isAccessory) {
           const hit = matchRules(activeRules, t.description, t.rawDescription);
           if (hit) {
             categoryId = hit.categoryId;
@@ -428,7 +434,10 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
           sourceOrder: pdfIdx,
           // Categorizada (por regra) = confirmada — o usuário já revisou esse
           // padrão quando criou a regra. Sem categoria = pendente de revisão.
-          status: (categoryId ? "confirmed" : "pending") as "confirmed" | "pending",
+          status: (isAccessory ? "ignored" : categoryId ? "confirmed" : "pending") as
+            | "confirmed"
+            | "pending"
+            | "ignored",
           isInternalTransfer: isSoloInternal,
           internalTransferType: detectedType,
           createdVia: actor.via ?? "app",

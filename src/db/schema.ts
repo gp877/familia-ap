@@ -233,6 +233,13 @@ export const bankAccounts = pgTable(
     lastFour: text("last_four"), // últimos 4 dígitos do número/cartão
     color: text("color"), // hex pra UI
     isActive: boolean("is_active").notNull().default(true),
+    /**
+     * Conta ACESSÓRIA: conta/cartão de terceiros (ex.: empresa) usada às
+     * vezes pra gastos da família. Tudo que entra nela nasce `ignored`
+     * (fora dos totais); só o que ganhar categoria vira despesa da família.
+     * As faturas dela não contam como "a pagar" da família.
+     */
+    isAccessory: boolean("is_accessory").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (a) => [
