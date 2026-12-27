@@ -275,6 +275,22 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
         }
         computedRef = best;
       }
+      // O mês escrito na fatura ("fatura de novembro") é o do VENCIMENTO;
+      // a competência é o mês anterior. Quando a moda cai a 1 mês disso,
+      // vale o que está escrito: ciclos que fecham no começo do mês dividem
+      // as compras entre dois meses e a moda sozinha juntava duas faturas
+      // na mesma competência. Moda muito longe do escrito = a IA leu o mês
+      // errado, aí a moda manda.
+      const printedRef = /^\d{4}-\d{2}$/.test(extracted.referenceMonth ?? "")
+        ? extracted.referenceMonth!
+        : null;
+      if (computedRef && printedRef) {
+        const idx = (m: string) => parseInt(m.slice(0, 4), 10) * 12 + parseInt(m.slice(5), 10) - 1;
+        const competencia = idx(printedRef) - 1;
+        if (Math.abs(idx(computedRef) - competencia) === 1) {
+          computedRef = `${Math.floor(competencia / 12)}-${String((competencia % 12) + 1).padStart(2, "0")}`;
+        }
+      }
       const effectiveRef = computedRef || extracted.referenceMonth;
 
       if (effectiveRef) {
