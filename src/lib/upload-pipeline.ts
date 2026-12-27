@@ -26,9 +26,16 @@ import {
 } from "@/lib/internal-transfer";
 
 /** "1234.56" / "-532.10" → string numeric válida pro Drizzle, ou null. */
-function parseBalance(v: string | null | undefined): string | null {
+/**
+ * Saldo escrito no PDF. A IA às vezes devolve no formato brasileiro
+ * ("1.234,56"): `parseFloat` parava no ponto e o saldo saía mil vezes menor.
+ */
+export function parseBalance(v: string | null | undefined): string | null {
   if (!v) return null;
-  const n = parseFloat(v);
+  let t = String(v).replace(/[R$\s]/g, "");
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  const n = parseFloat(t);
   if (isNaN(n)) return null;
   return n.toFixed(2);
 }
