@@ -247,7 +247,16 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
       // Moda → maio (que é o que o usuário espera ver).
       let computedRef: string | null = null;
       const monthCounts = new Map<string, number>();
-      for (const t of extracted.transactions) {
+      // Parcela 2+ carrega a data da COMPRA original (meses atrás). Numa
+      // fatura cheia de parcelas (ex.: cartão usado em obra) elas puxavam a
+      // moda pro mês errado e duas faturas caíam na mesma competência. Conta
+      // só compra nova (à vista ou parcela 1); sem nenhuma, usa todas.
+      const isNewPurchase = (t: (typeof extracted.transactions)[number]) =>
+        !t.installmentCurrent || t.installmentCurrent <= 1;
+      const refBase = extracted.transactions.some(isNewPurchase)
+        ? extracted.transactions.filter(isNewPurchase)
+        : extracted.transactions;
+      for (const t of refBase) {
         const d = new Date(t.occurredOn);
         if (isNaN(d.getTime())) continue;
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -309,6 +318,11 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
         rawDesc: string
       ) =>
         `${accountId ?? "_"}|${new Date(date).toISOString().slice(0, 10)}|${parseFloat(amount).toFixed(2)}|${rawDesc.trim().toLowerCase().slice(0, 80)}`;
+      // Parcelas da mesma compra têm data, valor e descrição IGUAIS em cada
+      // fatura (o banco repete a data da compra). Sem o nº da parcela na
+      // chave, a parcela 2 era descartada como duplicata da 1.
+      const instTag = (cur?: number | null, total?: number | null) =>
+        cur && total && total > 1 ? ` #p${cur}/${total}` : "";
 
       // Otimização: filtra existingTxs pelo INTERVALO de datas do PDF.
       // Antes lia 5000 tx do household inteiro — agora só busca tx do mesmo
@@ -339,7 +353,12 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
       );
       const existingKeys = new Set(
         existingTxs.map((t) =>
-          makeKey(t.bankAccountId, t.occurredOn, t.amount, t.rawDescription)
+          makeKey(
+            t.bankAccountId,
+            t.occurredOn,
+            t.amount,
+            t.rawDescription + instTag(t.installmentCurrent, t.installmentTotal)
+          )
         )
       );
 
@@ -382,7 +401,12 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
           );
           continue;
         }
-        const key = makeKey(bankAccountId, t.occurredOn, t.amount, t.rawDescription);
+        const key = makeKey(
+          bankAccountId,
+          t.occurredOn,
+          t.amount,
+          t.rawDescription + instTag(t.installmentCurrent, t.installmentTotal)
+        );
         if (existingKeys.has(key)) {
           skipped++;
           continue;
@@ -447,7 +471,7 @@ export async function processPdfUpload(req: Request, actor: UploadActor) {
             bankAccountId,
             occurredOn: t.occurredOn,
             amount: t.amount,
-            rawDescription: t.rawDescription,
+            rawDescription: t.rawDescription + instTag(t.installmentCurrent, t.installmentTotal),
           }),
         });
       }
