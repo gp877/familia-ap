@@ -203,6 +203,9 @@ export const categories = pgTable(
     /** Nota informativa livre — aparece discreta em /financeiro/transacoes
      *  como tooltip/hint pra lembrar o que cada categoria abrange. */
     notes: text("notes"),
+    /** Gasto pontual (ex.: obra): fica FORA da média usada na previsão de
+     *  fluxo de caixa. As parcelas já contratadas continuam entrando. */
+    excludeFromForecast: boolean("exclude_from_forecast").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (c) => [index("category_household_idx").on(c.householdId)]

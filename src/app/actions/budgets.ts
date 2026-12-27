@@ -47,6 +47,7 @@ export async function upsertBudget(formData: FormData) {
       await db.delete(budgets).where(eq(budgets.id, existing[0].id));
       revalidatePath("/financeiro/orcamento");
       revalidatePath("/financeiro/dre");
+      revalidatePath("/financeiro/fluxo");
     }
     return;
   }
@@ -68,6 +69,7 @@ export async function upsertBudget(formData: FormData) {
 
   revalidatePath("/financeiro/orcamento");
   revalidatePath("/financeiro/dre");
+  revalidatePath("/financeiro/fluxo");
 }
 
 export async function deleteBudget(id: string) {
@@ -77,4 +79,19 @@ export async function deleteBudget(id: string) {
   await db.delete(budgets).where(eq(budgets.id, id));
   revalidatePath("/financeiro/orcamento");
   revalidatePath("/financeiro/dre");
+  revalidatePath("/financeiro/fluxo");
+}
+
+/** Liga/desliga "gasto pontual" da categoria (fica fora da média da previsão). */
+export async function setCategoryForecast(formData: FormData) {
+  const { householdId } = await requireUserAndHousehold();
+  const id = formData.get("categoryId") as string;
+  if (!id) return;
+  const cat = await db.query.categories.findFirst({ where: eq(categories.id, id) });
+  if (!cat || cat.householdId !== householdId) throw new Error("Categoria não encontrada");
+  await db
+    .update(categories)
+    .set({ excludeFromForecast: formData.get("exclude") === "true" })
+    .where(eq(categories.id, id));
+  revalidatePath("/financeiro/fluxo");
 }

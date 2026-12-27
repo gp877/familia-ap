@@ -14,6 +14,7 @@ const ITEMS: ModuleNavItem[] = [
   { href: "/financeiro/dashboard", label: "Dashboard" },
   { href: "/financeiro/dre", label: "DRE" },
   { href: "/financeiro/orcamento", label: "Orçamento" },
+  { href: "/financeiro/fluxo", label: "Previsão" },
   { href: "/financeiro/recorrentes", label: "Recorrentes" },
   { href: "/financeiro/categorias", label: "Categorias" },
   { href: "/financeiro/contas", label: "Contas" },
